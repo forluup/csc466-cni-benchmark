@@ -26,6 +26,8 @@ CONDITIONS = {
     "loss-5pct": "loss 5%",
     "delay-50ms": "delay 50ms",
     "delay-100ms": "delay 100ms",
+    "rate-1gbit": "rate 1gbit",
+    "rate-100mbit": "rate 100mbit",
 }
 
 

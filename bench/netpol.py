@@ -77,7 +77,7 @@ def apply_policies(yaml_str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--plugin", required=True)
-    ap.add_argument("--levels", default="0,100,1000,2000",
+    ap.add_argument("--levels", default="0,100,1000,2000,5000",
                     help="comma-separated rule counts")
     ap.add_argument("--trials", type=int, default=5)
     ap.add_argument("--duration", type=int, default=8)

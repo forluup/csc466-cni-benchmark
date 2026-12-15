@@ -105,7 +105,8 @@ def do_netpol():
 
 # ---- netem ------------------------------------------------------------------
 
-ORDER = ["baseline", "loss-1pct", "loss-5pct", "delay-50ms", "delay-100ms"]
+ORDER = ["baseline", "loss-1pct", "loss-5pct", "delay-50ms", "delay-100ms",
+         "rate-1gbit", "rate-100mbit"]
 
 
 def do_netem():
@@ -196,11 +197,58 @@ def do_wireguard():
     print(f"wrote {OUT/'wireguard.csv'} ({len(rows)} rows)")
 
 
+def do_bbr():
+    files = list((RAWD3 / "bbr").glob("*.jsonl"))
+    if not files:
+        return
+    g = load(files, ("cc", "condition", "metric"), valuefilter=lambda r: True)
+    with (OUT / "bbr.csv").open("w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["cc", "condition", "metric", "n", "mean", "ci95"])
+        for (cc, cond, metric), vals in sorted(g.items()):
+            mean, half = ci95(vals)
+            w.writerow([cc, cond, metric, len(vals), f"{mean:.3f}", f"{half:.3f}"])
+    print(f"wrote {OUT/'bbr.csv'}")
+
+    plt = mpl()
+    if not plt:
+        return
+    allconds = [c for c in ORDER if any(k[1] == c for k in g)]
+    # impaired-only (drop baseline) so the loss/delay/rate differences are readable
+    impaired = [c for c in allconds if c != "baseline"]
+    ccs = sorted({k[0] for k in g})
+
+    def draw(ax, conds, logscale, title):
+        x = range(len(conds)); w = 0.8 / max(len(ccs), 1)
+        for i, cc in enumerate(ccs):
+            means = [ci95(g[(cc, c, "throughput")])[0]
+                     if (cc, c, "throughput") in g else 0 for c in conds]
+            errs = [ci95(g[(cc, c, "throughput")])[1]
+                    if (cc, c, "throughput") in g else 0 for c in conds]
+            errs = [0 if e != e else e for e in errs]
+            ax.bar([xi + i * w for xi in x], means, w, yerr=errs, capsize=2,
+                   label=cc.upper())
+        if logscale:
+            ax.set_yscale("log")
+        ax.set_xticks([xi + 0.4 - w / 2 for xi in x])
+        ax.set_xticklabels(conds, rotation=20, ha="right")
+        ax.set_ylabel("Mbit/s (log scale)" if logscale else "Mbit/s")
+        ax.set_title(title)
+        ax.legend()
+
+    fig, ax = plt.subplots(1, 1, figsize=(11, 5))
+    draw(ax, allconds, True, "TCP throughput: CUBIC vs BBR under tc netem (log scale)")
+    fig.tight_layout()
+    fig.savefig(OUT / "bbr.png", dpi=120)
+    print(f"wrote {OUT/'bbr.png'}")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     do_netpol()
     do_netem()
     do_wireguard()
+    do_bbr()
 
 
 if __name__ == "__main__":
